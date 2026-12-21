@@ -18,6 +18,14 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
+  apps/cli: {}
+
+  packages/agents: {}
+
+  packages/core/agent: {}
+
+  packages/core/session: {}
+
 packages:
 
   '@esbuild/aix-ppc64@0.28.2':
