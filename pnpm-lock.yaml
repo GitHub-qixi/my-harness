@@ -18,13 +18,51 @@ importers:
         specifier: ^7.1.2
         version: 7.1.2
 
-  apps/cli: {}
+  apps/cli:
+    dependencies:
+      '@my-harness/core-agent-loop':
+        specifier: workspace:*
+        version: link:../../packages/core/agent-loop
+      '@my-harness/llm-openai':
+        specifier: workspace:*
+        version: link:../../packages/llm/llm-openai
 
   packages/agents: {}
 
-  packages/core/agent: {}
+  packages/core/agent:
+    dependencies:
+      '@my-harness/core-session':
+        specifier: workspace:*
+        version: link:../session
+
+  packages/core/agent-loop:
+    dependencies:
+      '@my-harness/core-agent':
+        specifier: workspace:*
+        version: link:../agent
+      '@my-harness/core-session':
+        specifier: workspace:*
+        version: link:../session
+      '@my-harness/llm':
+        specifier: workspace:*
+        version: link:../../llm/llm
 
   packages/core/session: {}
+
+  packages/llm/llm:
+    dependencies:
+      '@my-harness/core-session':
+        specifier: workspace:*
+        version: link:../../core/session
+
+  packages/llm/llm-openai:
+    dependencies:
+      '@my-harness/core-session':
+        specifier: workspace:*
+        version: link:../../core/session
+      '@my-harness/llm':
+        specifier: workspace:*
+        version: link:../llm
 
 packages:
 

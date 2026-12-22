@@ -1,0 +1,14 @@
+{
+  "name": "@my-harness/core-agent-loop",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@my-harness/core-agent": "workspace:*",
+    "@my-harness/core-session": "workspace:*",
+    "@my-harness/llm": "workspace:*"
+  }
+}

@@ -1,0 +1,114 @@
+/**
+ * OpenAI 规范适配器：用 fetch 调用任意兼容的 /chat/completions。
+ * 负责把内部会话消息翻译成接口格式，并把返回结果收成 LlmResult。
+ */
+
+import type { Message } from "@my-harness/core-session";
+import type { Llm, LlmResult } from "@my-harness/llm";
+
+/** 连接任意 OpenAI 兼容接口所需的配置。baseURL 不传时默认官方地址。 */
+export type OpenAILlmOptions = {
+  apiKey: string;
+  model: string;
+  baseURL?: string;
+};
+
+/** 发给模型的 now 工具声明。名字必须和 agent-loop 里的工具表一致。 */
+const nowTool = {
+  type: "function",
+  function: {
+    name: "now",
+    description: "Get the current time as an ISO-8601 string.",
+    parameters: { type: "object", properties: {} },
+  },
+};
+
+/**
+ * 创建一个走 OpenAI Chat Completions 协议的模型适配器。
+ * @param options 密钥、模型名，以及可选的兼容接口地址
+ */
+export function createOpenAILlm(options: OpenAILlmOptions): Llm {
+  const baseURL = (options.baseURL ?? "https://api.openai.com/v1").replace(/\/$/, "");
+  return {
+    async complete(messages) {
+      // 按 OpenAI 规范 POST /chat/completions；tools 让模型可以要求调用 now。
+      const response = await fetch(`${baseURL}/chat/completions`, {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${options.apiKey}`,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          model: options.model,
+          messages: messages.map(toOpenAIMessage),
+          tools: [nowTool],
+        }),
+      });
+      // 网络返回先当 unknown，后面再检查字段，避免直接信任外部 JSON。
+      const payload: unknown = await response.json();
+      if (!response.ok) throw new Error(readError(payload) ?? `HTTP ${response.status}`);
+      return readResult(payload);
+    },
+  };
+}
+
+/** 把内部 Message 转成 OpenAI 消息。tool 和带 toolCalls 的助手消息字段不同。 */
+function toOpenAIMessage(message: Message): Record<string, unknown> {
+  if (message.role === "tool") {
+    return { role: "tool", tool_call_id: message.toolCallId ?? "", content: message.content };
+  }
+  if (message.toolCalls !== undefined) {
+    return {
+      role: "assistant",
+      content: message.content || null,
+      tool_calls: message.toolCalls.map((call) => ({
+        id: call.id,
+        type: "function",
+        function: { name: call.name, arguments: call.args },
+      })),
+    };
+  }
+  return { role: message.role, content: message.content };
+}
+
+/** 从接口结果里取出工具调用或文本。有 tool_calls 时优先走工具分支。 */
+function readResult(payload: unknown): LlmResult {
+  const message = readChoiceMessage(payload);
+  const toolCall = message.toolCalls[0];
+  if (toolCall !== undefined) return { toolCall };
+  return { text: message.content };
+}
+
+/** 读取 choices[0].message，并抽出文本和合法的 tool_calls。 */
+function readChoiceMessage(payload: unknown): {
+  content: string;
+  toolCalls: { id: string; name: string; args: string }[];
+} {
+  if (!isRecord(payload) || !Array.isArray(payload.choices) || !isRecord(payload.choices[0])) {
+    throw new Error("模型返回缺少 choices[0]");
+  }
+  const raw = payload.choices[0].message;
+  if (!isRecord(raw)) throw new Error("模型返回缺少 message");
+  const toolCalls = Array.isArray(raw.tool_calls)
+    ? raw.tool_calls.flatMap((item) => {
+        if (!isRecord(item) || typeof item.id !== "string" || !isRecord(item.function)) return [];
+        if (typeof item.function.name !== "string") return [];
+        const args = typeof item.function.arguments === "string" ? item.function.arguments : "{}";
+        return [{ id: item.id, name: item.function.name, args }];
+      })
+    : [];
+  return { content: typeof raw.content === "string" ? raw.content : "", toolCalls };
+}
+
+/** 尽量读出接口错误信息；读不到时由调用方退回 HTTP 状态码。 */
+function readError(payload: unknown): string | undefined {
+  if (!isRecord(payload) || !isRecord(payload.error) || typeof payload.error.message !== "string") {
+    return undefined;
+  }
+  return payload.error.message;
+}
+
+/** 判断未知值是不是普通对象，供解析外部 JSON 使用。 */
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
