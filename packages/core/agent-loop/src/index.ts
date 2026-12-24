@@ -4,15 +4,17 @@
 
 import type { Agent } from "@my-harness/core-agent";
 import { Session } from "@my-harness/core-session";
+import type { SystemPrompt } from "@my-harness/core-system-prompt";
 import type { ToolRegistry } from "@my-harness/core-tools";
 import type { Llm } from "@my-harness/llm";
 
 /**
- * 创建一个绑定了指定模型和工具注册表的 Agent。
+ * 创建一个绑定了指定模型、工具注册表和系统提示词的 Agent。
  * @param llm 模型适配器，循环只通过它发请求
  * @param tools 工具注册表。循环用它列出说明书并执行模型点名的工具
+ * @param systemPrompt 系统提示词组装器。每次请求前按当前工具重新组装
  */
-export function createAgent(llm: Llm, tools: ToolRegistry): Agent {
+export function createAgent(llm: Llm, tools: ToolRegistry, systemPrompt: SystemPrompt): Agent {
   const session = new Session();
   return {
     session,
@@ -23,7 +25,10 @@ export function createAgent(llm: Llm, tools: ToolRegistry): Agent {
         // 先看有没有工具：有工具就执行工具，并继续下一轮；没工具就把最后结果返回。
         // 同时每一轮的对话内容都通过 session.append 存进会话，然后再进入下一轮或结束。
         // 每次询问模型时带上注册表里的工具说明书，模型才知道当前能调用哪些工具。
-        const result = await llm.complete(session.messages, tools.schemas());
+        const schemas = tools.schemas();
+        // 系统提示词不写入 session，每次请求现组装，避免循环多轮后在历史里重复堆积。
+        const system = systemPrompt.assemble(schemas);
+        const result = await llm.complete(system, session.messages, schemas);
         if ("toolCall" in result) {
           const call = result.toolCall;
           // 先记下助手发起的调用，再记下工具结果，下一轮模型才能看到完整上下文。

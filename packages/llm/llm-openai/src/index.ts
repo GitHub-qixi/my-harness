@@ -20,8 +20,8 @@ export type OpenAILlmOptions = {
 export function createOpenAILlm(options: OpenAILlmOptions): Llm {
   const baseURL = (options.baseURL ?? "https://api.openai.com/v1").replace(/\/$/, "");
   return {
-    async complete(messages, tools) {
-      // 按 OpenAI 规范 POST /chat/completions。tools 来自注册表投影出的说明书。
+    async complete(system, messages, tools) {
+      // 按 OpenAI 规范 POST /chat/completions。system 放在消息列表最前面，tools 来自注册表投影出的说明书。
       const response = await fetch(`${baseURL}/chat/completions`, {
         method: "POST",
         headers: {
@@ -30,7 +30,7 @@ export function createOpenAILlm(options: OpenAILlmOptions): Llm {
         },
         body: JSON.stringify({
           model: options.model,
-          messages: messages.map(toOpenAIMessage),
+          messages: [{ role: "system", content: system }, ...messages.map(toOpenAIMessage)],
           ...(tools.length > 0 ? { tools: tools.map(toOpenAITool) } : {}),
         }),
       });

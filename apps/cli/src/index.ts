@@ -1,9 +1,10 @@
 /**
- * CLI 入口：读取配置和用户问题，创建真实模型、注册工具与 Agent，打印最终回复。
- * 这里保持很薄，不实现会话、循环或模型协议。具体工具在这里注册进注册表。
+ * CLI 入口：读取配置和用户问题，创建真实模型、注册工具与提示词、创建 Agent，打印最终回复。
+ * 这里保持很薄，不实现会话、循环或模型协议。具体工具和提示词段落在这里注册。
  */
 
 import { createAgent } from "@my-harness/core-agent-loop";
+import { createSystemPrompt } from "@my-harness/core-system-prompt";
 import { createToolRegistry } from "@my-harness/core-tools";
 import { createOpenAILlm } from "@my-harness/llm-openai";
 
@@ -33,7 +34,14 @@ tools.register({
   execute: () => new Date().toISOString(),
 });
 
-const reply = await createAgent(llm, tools).followup(prompt);
+// 系统提示词段落在这里登记。可用工具列表由组装器按当前注册表自动补上。
+const systemPrompt = createSystemPrompt();
+systemPrompt.add({
+  name: "identity",
+  text: "你是 my-harness 的助手。回答要准确、简洁。需要当前时间或其他工具能力时，先调用工具，再根据工具结果作答。",
+});
+
+const reply = await createAgent(llm, tools, systemPrompt).followup(prompt);
 console.log(reply);
 
 /** 读取项目根目录的 .env。文件不存在时忽略，其它读取错误继续抛出。 */
