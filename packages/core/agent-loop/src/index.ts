@@ -1,21 +1,18 @@
 /**
- * 默认 Agent 循环：写入用户消息，询问模型；若模型要求调工具，就执行后再问，直到得到文本回复。
+ * 默认 Agent 循环：写入用户消息，询问模型；若模型要求调工具，就交给注册表执行后再问，直到得到文本回复。
  */
 
 import type { Agent } from "@my-harness/core-agent";
 import { Session } from "@my-harness/core-session";
+import type { ToolRegistry } from "@my-harness/core-tools";
 import type { Llm } from "@my-harness/llm";
 
-/** 当前内置工具表。现在只有 now，返回当前 ISO 时间。 */
-const tools: Record<string, () => string> = {
-  now: () => new Date().toISOString(),
-};
-
 /**
- * 创建一个绑定了指定模型的 Agent。
+ * 创建一个绑定了指定模型和工具注册表的 Agent。
  * @param llm 模型适配器，循环只通过它发请求
+ * @param tools 工具注册表。循环用它列出说明书并执行模型点名的工具
  */
-export function createAgent(llm: Llm): Agent {
+export function createAgent(llm: Llm, tools: ToolRegistry): Agent {
   const session = new Session();
   return {
     session,
@@ -25,7 +22,8 @@ export function createAgent(llm: Llm): Agent {
         // 个人注释：这个循环其实就是一件事。第一，它是无限循环；第二，它判断模型返回结果。
         // 先看有没有工具：有工具就执行工具，并继续下一轮；没工具就把最后结果返回。
         // 同时每一轮的对话内容都通过 session.append 存进会话，然后再进入下一轮或结束。
-        const result = await llm.complete(session.messages);
+        // 每次询问模型时带上注册表里的工具说明书，模型才知道当前能调用哪些工具。
+        const result = await llm.complete(session.messages, tools.schemas());
         if ("toolCall" in result) {
           const call = result.toolCall;
           // 先记下助手发起的调用，再记下工具结果，下一轮模型才能看到完整上下文。
@@ -34,7 +32,7 @@ export function createAgent(llm: Llm): Agent {
             role: "tool",
             name: call.name,
             toolCallId: call.id,
-            content: tools[call.name]?.() ?? `unknown tool: ${call.name}`,
+            content: await tools.execute(call.name, call.args),
           });
           continue;
         }

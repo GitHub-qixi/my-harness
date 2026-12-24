@@ -9,6 +9,7 @@
   "dependencies": {
     "@my-harness/core-agent": "workspace:*",
     "@my-harness/core-session": "workspace:*",
+    "@my-harness/core-tools": "workspace:*",
     "@my-harness/llm": "workspace:*"
   }
 }

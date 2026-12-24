@@ -3,15 +3,17 @@
  */
 
 import type { Message, ToolCall } from "@my-harness/core-session";
+import type { ToolSchema } from "@my-harness/core-tools";
 
 export type { ToolCall };
+export type { ToolSchema };
 
 /** 模型一次完成的结果：要么直接给文本，要么要求调用一个工具。 */
 export type LlmResult = { text: string } | { toolCall: ToolCall };
 
-/** 模型适配器接口。传入当前会话历史，返回文本或工具调用。 */
+/** 模型适配器接口。传入当前会话历史和工具说明书，返回文本或工具调用。 */
 export interface Llm {
-  complete(messages: readonly Message[]): Promise<LlmResult>;
+  complete(messages: readonly Message[], tools: readonly ToolSchema[]): Promise<LlmResult>;
 }
 
 /**
@@ -20,7 +22,7 @@ export interface Llm {
  */
 export function createMockLlm(): Llm {
   return {
-    async complete(messages) {
+    async complete(messages, _tools) {
       const last = messages.at(-1);
       if (last?.role === "user" && /time|时间|几点/.test(last.content)) {
         return { toolCall: { id: "mock-now", name: "now", args: "{}" } };

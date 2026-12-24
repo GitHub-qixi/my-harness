@@ -4,23 +4,13 @@
  */
 
 import type { Message } from "@my-harness/core-session";
-import type { Llm, LlmResult } from "@my-harness/llm";
+import type { Llm, LlmResult, ToolSchema } from "@my-harness/llm";
 
 /** 连接任意 OpenAI 兼容接口所需的配置。baseURL 不传时默认官方地址。 */
 export type OpenAILlmOptions = {
   apiKey: string;
   model: string;
   baseURL?: string;
-};
-
-/** 发给模型的 now 工具声明。名字必须和 agent-loop 里的工具表一致。 */
-const nowTool = {
-  type: "function",
-  function: {
-    name: "now",
-    description: "Get the current time as an ISO-8601 string.",
-    parameters: { type: "object", properties: {} },
-  },
 };
 
 /**
@@ -30,8 +20,8 @@ const nowTool = {
 export function createOpenAILlm(options: OpenAILlmOptions): Llm {
   const baseURL = (options.baseURL ?? "https://api.openai.com/v1").replace(/\/$/, "");
   return {
-    async complete(messages) {
-      // 按 OpenAI 规范 POST /chat/completions；tools 让模型可以要求调用 now。
+    async complete(messages, tools) {
+      // 按 OpenAI 规范 POST /chat/completions。tools 来自注册表投影出的说明书。
       const response = await fetch(`${baseURL}/chat/completions`, {
         method: "POST",
         headers: {
@@ -41,13 +31,25 @@ export function createOpenAILlm(options: OpenAILlmOptions): Llm {
         body: JSON.stringify({
           model: options.model,
           messages: messages.map(toOpenAIMessage),
-          tools: [nowTool],
+          ...(tools.length > 0 ? { tools: tools.map(toOpenAITool) } : {}),
         }),
       });
       // 网络返回先当 unknown，后面再检查字段，避免直接信任外部 JSON。
       const payload: unknown = await response.json();
       if (!response.ok) throw new Error(readError(payload) ?? `HTTP ${response.status}`);
       return readResult(payload);
+    },
+  };
+}
+
+/** 把内部工具说明书转成 OpenAI 的 function tool 格式。 */
+function toOpenAITool(tool: ToolSchema): Record<string, unknown> {
+  return {
+    type: "function",
+    function: {
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
     },
   };
 }

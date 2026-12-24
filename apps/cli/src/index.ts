@@ -1,9 +1,10 @@
 /**
- * CLI 入口：读取配置和用户问题，创建真实模型与 Agent，打印最终回复。
- * 这里保持很薄，不实现会话、循环或模型协议。
+ * CLI 入口：读取配置和用户问题，创建真实模型、注册工具与 Agent，打印最终回复。
+ * 这里保持很薄，不实现会话、循环或模型协议。具体工具在这里注册进注册表。
  */
 
 import { createAgent } from "@my-harness/core-agent-loop";
+import { createToolRegistry } from "@my-harness/core-tools";
 import { createOpenAILlm } from "@my-harness/llm-openai";
 
 loadEnvFile();
@@ -22,7 +23,17 @@ const llm = createOpenAILlm({
   // 未设置 OPENAI_BASE_URL 时，交给适配器使用默认的 OpenAI 地址。
   ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
 });
-const reply = await createAgent(llm).followup(prompt);
+
+// 工具只在这里定义一次：说明书给模型，execute 给循环执行。
+const tools = createToolRegistry();
+tools.register({
+  name: "now",
+  description: "Get the current time as an ISO-8601 string.",
+  parameters: { type: "object", properties: {} },
+  execute: () => new Date().toISOString(),
+});
+
+const reply = await createAgent(llm, tools).followup(prompt);
 console.log(reply);
 
 /** 读取项目根目录的 .env。文件不存在时忽略，其它读取错误继续抛出。 */

@@ -23,6 +23,9 @@ importers:
       '@my-harness/core-agent-loop':
         specifier: workspace:*
         version: link:../../packages/core/agent-loop
+      '@my-harness/core-tools':
+        specifier: workspace:*
+        version: link:../../packages/core/tools
       '@my-harness/llm-openai':
         specifier: workspace:*
         version: link:../../packages/llm/llm-openai
@@ -43,17 +46,25 @@ importers:
       '@my-harness/core-session':
         specifier: workspace:*
         version: link:../session
+      '@my-harness/core-tools':
+        specifier: workspace:*
+        version: link:../tools
       '@my-harness/llm':
         specifier: workspace:*
         version: link:../../llm/llm
 
   packages/core/session: {}
 
+  packages/core/tools: {}
+
   packages/llm/llm:
     dependencies:
       '@my-harness/core-session':
         specifier: workspace:*
         version: link:../../core/session
+      '@my-harness/core-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
 
   packages/llm/llm-openai:
     dependencies:
