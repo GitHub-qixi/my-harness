@@ -1,8 +1,10 @@
 /**
- * CLI 入口：读取配置和用户问题，创建真实模型、注册工具与提示词、创建 Agent，打印最终回复。
+ * CLI 入口：读取配置，创建真实模型、注册工具与提示词，并在同一个 Agent 会话里循环对话。
  * 这里保持很薄，不实现会话、循环或模型协议。具体工具和提示词段落在这里注册。
  */
 
+import { stdin as input, stdout as output } from "node:process";
+import { createInterface, type Interface } from "node:readline/promises";
 import { createAgent } from "@my-harness/core-agent-loop";
 import { createSystemPrompt } from "@my-harness/core-system-prompt";
 import { createToolRegistry } from "@my-harness/core-tools";
@@ -16,8 +18,6 @@ const model = process.env.OPENAI_MODEL;
 if (apiKey === undefined || apiKey === "") throw new Error("缺少 OPENAI_API_KEY");
 if (model === undefined || model === "") throw new Error("缺少 OPENAI_MODEL");
 
-// 命令行参数拼成一句用户问题；没传参数时用默认问题，方便直接跑通。
-const prompt = process.argv.slice(2).join(" ") || "现在几点了？";
 const llm = createOpenAILlm({
   apiKey,
   model,
@@ -41,8 +41,95 @@ systemPrompt.add({
   text: "你是 my-harness 的助手。回答要准确、简洁。需要当前时间或其他工具能力时，先调用工具，再根据工具结果作答。",
 });
 
-const reply = await createAgent(llm, tools, systemPrompt).followup(prompt);
-console.log(reply);
+// Agent 只创建一次，后面每一轮都复用同一个 Session，后一轮才能看到前一轮历史。
+const agent = createAgent(llm, tools, systemPrompt);
+
+/** 把一句用户输入交给当前 Agent，并打印最终回复。 */
+async function ask(text: string): Promise<void> {
+  const reply = await agent.followup(text);
+  console.log(reply);
+}
+
+// 启动时如果带了一句话，先当作第一轮，再进入后面的连续输入。
+const firstPrompt = process.argv.slice(2).join(" ").trim();
+if (firstPrompt !== "") await ask(firstPrompt);
+
+console.log("可以连续提问。输入 exit 或 quit 结束。");
+
+const rl = createInterface({ input, output });
+// 先把输入行收进队列。模型请求期间如果 stdin 结束，后续行也不会丢。
+const lines = createLineQueue(rl);
+rl.setPrompt("> ");
+rl.prompt();
+try {
+  for (;;) {
+    const raw = await lines.next();
+    // stdin 结束且队列已空，按正常退出处理。
+    if (raw === undefined) break;
+    const line = raw.trim();
+    if (line === "") {
+      promptIfOpen(rl, lines.isClosed());
+      continue;
+    }
+    if (isExitCommand(line)) break;
+    await ask(line);
+    promptIfOpen(rl, lines.isClosed());
+  }
+} finally {
+  rl.close();
+}
+
+/** readline 还开着时才重新显示输入提示，避免关闭后再 prompt。 */
+function promptIfOpen(rl: Interface, closed: boolean): void {
+  if (!closed) rl.prompt();
+}
+
+/**
+ * 把 readline 收到的行放进队列。
+ * 这样即使模型还在回答，后面已经到达的输入也会留下来。
+ */
+function createLineQueue(rl: Interface): {
+  next(): Promise<string | undefined>;
+  isClosed(): boolean;
+} {
+  const pending: string[] = [];
+  let closed = false;
+  let wake: (() => void) | undefined;
+
+  const notify = (): void => {
+    wake?.();
+    wake = undefined;
+  };
+
+  rl.on("line", (line) => {
+    pending.push(line);
+    notify();
+  });
+  rl.on("close", () => {
+    closed = true;
+    notify();
+  });
+
+  return {
+    async next() {
+      while (pending.length === 0 && !closed) {
+        await new Promise<void>((resolve) => {
+          wake = resolve;
+        });
+      }
+      return pending.shift();
+    },
+    isClosed() {
+      return closed;
+    },
+  };
+}
+
+/** 判断用户是否要求结束当前对话。 */
+function isExitCommand(line: string): boolean {
+  const command = line.toLowerCase();
+  return command === "exit" || command === "quit";
+}
 
 /** 读取项目根目录的 .env。文件不存在时忽略，其它读取错误继续抛出。 */
 function loadEnvFile(): void {
