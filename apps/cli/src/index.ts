@@ -1,6 +1,6 @@
 /**
- * CLI 入口：读取配置，创建真实模型、注册工具与提示词，并在同一个 Agent 会话里循环对话。
- * 这里保持很薄，不实现会话、循环或模型协议。具体工具和提示词段落在这里注册。
+ * CLI 入口：读取配置，组装模型、工具包与提示词，并在同一个 Agent 会话里循环对话。
+ * 这里保持很薄，不实现会话、循环、模型协议或具体工具。工具由各自的包定义，这里只负责注册。
  */
 
 import { stdin as input, stdout as output } from "node:process";
@@ -8,6 +8,8 @@ import { createInterface, type Interface } from "node:readline/promises";
 import { createAgent } from "@my-harness/core-agent-loop";
 import { createSystemPrompt } from "@my-harness/core-system-prompt";
 import { createToolRegistry } from "@my-harness/core-tools";
+import { registerFsTools } from "@my-harness/tool-fs";
+import { registerNowTool } from "@my-harness/tool-now";
 import { createOpenAILlm } from "@my-harness/llm-openai";
 
 loadEnvFile();
@@ -25,20 +27,16 @@ const llm = createOpenAILlm({
   ...(process.env.OPENAI_BASE_URL ? { baseURL: process.env.OPENAI_BASE_URL } : {}),
 });
 
-// 工具只在这里定义一次：说明书给模型，execute 给循环执行。
+// 入口只组装工具包。简单工具的说明书、注册和执行留在各自的包里。
 const tools = createToolRegistry();
-tools.register({
-  name: "now",
-  description: "Get the current time as an ISO-8601 string.",
-  parameters: { type: "object", properties: {} },
-  execute: () => new Date().toISOString(),
-});
+registerNowTool(tools);
+registerFsTools(tools);
 
 // 系统提示词段落在这里登记。可用工具列表由组装器按当前注册表自动补上。
 const systemPrompt = createSystemPrompt();
 systemPrompt.add({
   name: "identity",
-  text: "你是 my-harness 的助手。回答要准确、简洁。需要当前时间或其他工具能力时，先调用工具，再根据工具结果作答。",
+  text: "你是 my-harness 的助手。回答要准确、简洁。需要当前时间、读取文件或其他工具能力时，先调用工具，再根据工具结果作答。",
 });
 
 // Agent 只创建一次，后面每一轮都复用同一个 Session，后一轮才能看到前一轮历史。

@@ -32,6 +32,12 @@ importers:
       '@my-harness/llm-openai':
         specifier: workspace:*
         version: link:../../packages/llm/llm-openai
+      '@my-harness/tool-fs':
+        specifier: workspace:*
+        version: link:../../packages/fs/tool-fs
+      '@my-harness/tool-now':
+        specifier: workspace:*
+        version: link:../../packages/tool-now
 
   packages/agents: {}
 
@@ -69,6 +75,12 @@ importers:
 
   packages/core/tools: {}
 
+  packages/fs/tool-fs:
+    dependencies:
+      '@my-harness/core-tools':
+        specifier: workspace:*
+        version: link:../../core/tools
+
   packages/llm/llm:
     dependencies:
       '@my-harness/core-session':
@@ -86,6 +98,12 @@ importers:
       '@my-harness/llm':
         specifier: workspace:*
         version: link:../llm
+
+  packages/tool-now:
+    dependencies:
+      '@my-harness/core-tools':
+        specifier: workspace:*
+        version: link:../core/tools
 
 packages:
 
