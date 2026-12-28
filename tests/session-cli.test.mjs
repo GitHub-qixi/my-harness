@@ -11,12 +11,15 @@ test("重启 CLI 后，模型收到完整的工具历史，旧消息不重复落
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   // 只替换 HTTP 响应；CLI、工具执行、协议转换和文件读写均走真实代码。
   const mock = `globalThis.fetch = async (_, { body }) => {
-    const { messages } = JSON.parse(body);
+    const { messages, stream } = JSON.parse(body);
+    if (stream !== true) throw new Error("CLI 没有请求流式输出");
     const last = messages.at(-1);
-    const message = last.content === "几点"
-      ? {tool_calls:[{id:"clock",function:{name:"now",arguments:"{}"}}]}
-      : {content:last.role === "tool" ? "已查时间" : JSON.stringify(messages)};
-    return Response.json({choices:[{message}]});
+    const deltas = last.content === "几点"
+      ? [{tool_calls:[{index:0,id:"clock",function:{name:"now",arguments:"{"}}]},
+         {tool_calls:[{index:0,function:{arguments:"}"}}]}]
+      : last.role === "tool" ? [{content:"已查"},{content:"时间"}] : [{content:JSON.stringify(messages)}];
+    const events = deltas.map(delta => "data: " + JSON.stringify({choices:[{delta}]}) + "\\n\\n");
+    return new Response(events.join("") + "data: [DONE]\\n\\n");
   };`;
   const cli = fileURLToPath(new URL("../apps/cli/src/index.ts", import.meta.url));
   const run = (input) => spawnSync(process.execPath, [
@@ -24,6 +27,7 @@ test("重启 CLI 后，模型收到完整的工具历史，旧消息不重复落
   ], { cwd, env: { ...process.env, OPENAI_MODEL: "mock", OPENAI_API_KEY: "mock" }, input: "exit\n", encoding: "utf8" });
   const first = run("几点");
   assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stdout.split(/\r?\n/)[0], "已查时间");
   const file = join(cwd, ".my-harness", "session.jsonl");
   const before = readFileSync(file, "utf8");
   assert.equal(before.trimEnd().split("\n").length, 4);

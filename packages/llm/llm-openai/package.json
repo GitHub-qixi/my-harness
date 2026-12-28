@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@my-harness/core-session": "workspace:*",
-    "@my-harness/llm": "workspace:*"
+    "@my-harness/llm": "workspace:*",
+    "eventsource-parser": "^3.1.2"
   }
 }

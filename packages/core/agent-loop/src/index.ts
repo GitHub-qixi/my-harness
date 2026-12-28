@@ -18,7 +18,7 @@ import type { Llm } from "@my-harness/llm";
 export function createAgent(llm: Llm, tools: ToolRegistry, systemPrompt: SystemPrompt, session = new Session()): Agent {
   return {
     session,
-    async followup(text) {
+    async followup(text, onText) {
       // 进程可能在工具调用和结果之间退出。标明结果未知，不擅自重跑工具。
       const last = session.messages.at(-1);
       if (last?.role === "assistant" && last.toolCalls) {
@@ -35,11 +35,11 @@ export function createAgent(llm: Llm, tools: ToolRegistry, systemPrompt: SystemP
         const schemas = tools.schemas();
         // 系统提示词不写入 session，每次请求现组装，避免循环多轮后在历史里重复堆积。
         const system = systemPrompt.assemble(schemas);
-        const result = await llm.complete(system, session.messages, schemas);
+        const result = await llm.complete(system, session.messages, schemas, onText);
         if ("toolCall" in result) {
           const call = result.toolCall;
           // 先记下助手发起的调用，再记下工具结果，下一轮模型才能看到完整上下文。
-          session.append({ role: "assistant", content: "", toolCalls: [call] });
+          session.append({ role: "assistant", content: result.text ?? "", toolCalls: [call] });
           session.append({
             role: "tool",
             name: call.name,

@@ -5,6 +5,7 @@
 
 import type { Message } from "@my-harness/core-session";
 import type { Llm, LlmResult, ToolSchema } from "@my-harness/llm";
+import { readStream } from "./stream.ts";
 
 /** 连接任意 OpenAI 兼容接口所需的配置。baseURL 不传时默认官方地址。 */
 export type OpenAILlmOptions = {
@@ -20,7 +21,7 @@ export type OpenAILlmOptions = {
 export function createOpenAILlm(options: OpenAILlmOptions): Llm {
   const baseURL = (options.baseURL ?? "https://api.openai.com/v1").replace(/\/$/, "");
   return {
-    async complete(system, messages, tools) {
+    async complete(system, messages, tools, onText) {
       // 按 OpenAI 规范 POST /chat/completions。system 放在消息列表最前面，tools 来自注册表投影出的说明书。
       const response = await fetch(`${baseURL}/chat/completions`, {
         method: "POST",
@@ -30,13 +31,18 @@ export function createOpenAILlm(options: OpenAILlmOptions): Llm {
         },
         body: JSON.stringify({
           model: options.model,
+          ...(onText ? { stream: true } : {}),
+          ...(onText && tools.length ? { parallel_tool_calls: false } : {}),
           messages: [{ role: "system", content: system }, ...messages.map(toOpenAIMessage)],
           ...(tools.length > 0 ? { tools: tools.map(toOpenAITool) } : {}),
         }),
       });
-      // 网络返回先当 unknown，后面再检查字段，避免直接信任外部 JSON。
+      if (!response.ok) {
+        const error: unknown = await response.json().catch(() => undefined);
+        throw new Error(readError(error) ?? `HTTP ${response.status}`);
+      }
+      if (onText) return readStream(response, onText);
       const payload: unknown = await response.json();
-      if (!response.ok) throw new Error(readError(payload) ?? `HTTP ${response.status}`);
       return readResult(payload);
     },
   };

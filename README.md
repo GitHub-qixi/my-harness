@@ -10,7 +10,7 @@ pnpm run typecheck
 pnpm run dev
 ```
 
-启动后可以连续输入。输入 `exit` 或 `quit` 结束。
+启动后可以连续输入，模型回复边生成边显示。CLI 需要模型服务支持 OpenAI Chat Completions 的 SSE 流式响应。输入 `exit` 或 `quit` 结束。
 
 从同一目录启动会自动续聊。每条完整消息（含工具请求和结果）单独追加到 `.my-harness/session.jsonl`，重启时读回，不会重复写入。一个目录同时只运行一个 CLI；退出后移走该文件即可开始新会话。会话文件不提交到 Git。
 
@@ -51,13 +51,11 @@ pnpm exec tsx apps/cli/src/index.ts "你好"
 - 模型可以调用已注册的 `now` 工具，再根据工具结果给出回答
 - 模型可以请求读取指定文件，循环执行后把文件内容写回会话
 
-还没有：
-
-- 流式输出
+- CLI 逐段显示回复，完整助手消息只保存一次。工具参数收齐后才执行；断流会报错，不把半截回复当成完整消息
 
 ## 下一步
 
-下一项是 [#5 流式输出](https://github.com/GitHub-qixi/my-harness/issues/5)：CLI 边生成边显示文本，保留工具调用流程。
+[#5 流式输出](https://github.com/GitHub-qixi/my-harness/issues/5) 已实现。可运行 `node --import tsx --test tests/*.test.mjs` 验证流式输出、工具调用和会话恢复，无需 API Key。
 
 ## 代码放哪
 

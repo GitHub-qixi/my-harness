@@ -12,7 +12,8 @@ export interface Agent {
   /**
    * 提交一句用户输入，并等待本轮结束。
    * @param text 用户问题
+   * @param onText 立即显示新增文字；不影响最终回复和会话记录
    * @returns 最终助手文本
    */
-  followup(text: string): Promise<string>;
+  followup(text: string, onText?: (part: string) => void): Promise<string>;
 }

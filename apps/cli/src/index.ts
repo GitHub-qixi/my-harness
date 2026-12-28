@@ -45,10 +45,13 @@ systemPrompt.add({
 const session = Session.open(resolve(".my-harness", "session.jsonl"));
 const agent = createAgent(llm, tools, systemPrompt, session);
 
-/** 把一句用户输入交给当前 Agent，并打印最终回复。 */
+/** 每段新增文字直接接在上一段后面，整轮只补一次换行。 */
 async function ask(text: string): Promise<void> {
-  const reply = await agent.followup(text);
-  console.log(reply);
+  try {
+    await agent.followup(text, (part) => output.write(part));
+  } finally {
+    output.write("\n");
+  }
 }
 
 // 启动时如果带了一句话，先当作第一轮，再进入后面的连续输入。
