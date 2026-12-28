@@ -2,5 +2,6 @@ node_modules/
 dist/
 *.tsbuildinfo
 .env
+.my-harness/
 .DS_Store
 Thumbs.db

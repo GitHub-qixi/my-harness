@@ -23,6 +23,9 @@ importers:
       '@my-harness/core-agent-loop':
         specifier: workspace:*
         version: link:../../packages/core/agent-loop
+      '@my-harness/core-session':
+        specifier: workspace:*
+        version: link:../../packages/core/session
       '@my-harness/core-system-prompt':
         specifier: workspace:*
         version: link:../../packages/core/system-prompt

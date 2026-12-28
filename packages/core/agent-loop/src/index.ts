@@ -13,12 +13,19 @@ import type { Llm } from "@my-harness/llm";
  * @param llm 模型适配器，循环只通过它发请求
  * @param tools 工具注册表。循环用它列出说明书并执行模型点名的工具
  * @param systemPrompt 系统提示词组装器。每次请求前按当前工具重新组装
+ * @param session 本次对话使用的历史；不传时使用空的内存会话
  */
-export function createAgent(llm: Llm, tools: ToolRegistry, systemPrompt: SystemPrompt): Agent {
-  const session = new Session();
+export function createAgent(llm: Llm, tools: ToolRegistry, systemPrompt: SystemPrompt, session = new Session()): Agent {
   return {
     session,
     async followup(text) {
+      // 进程可能在工具调用和结果之间退出。标明结果未知，不擅自重跑工具。
+      const last = session.messages.at(-1);
+      if (last?.role === "assistant" && last.toolCalls) {
+        for (const call of last.toolCalls) {
+          session.append({ role: "tool", name: call.name, toolCallId: call.id, content: "工具调用中断，结果未知。" });
+        }
+      }
       session.append({ role: "user", content: text });
       for (;;) {
         // 个人注释：这个循环其实就是一件事。第一，它是无限循环；第二，它判断模型返回结果。

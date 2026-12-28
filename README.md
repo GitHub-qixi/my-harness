@@ -12,6 +12,8 @@ pnpm run dev
 
 启动后可以连续输入。输入 `exit` 或 `quit` 结束。
 
+从同一目录启动会自动续聊。每条完整消息（含工具请求和结果）单独追加到 `.my-harness/session.jsonl`，重启时读回，不会重复写入。一个目录同时只运行一个 CLI；退出后移走该文件即可开始新会话。会话文件不提交到 Git。
+
 也可以先带上第一句问题，回答后再继续聊：
 
 ```powershell
@@ -29,7 +31,7 @@ pnpm exec tsx apps/cli/src/index.ts "你好"
 已完成：
 
 - pnpm monorepo，按 DSH 方式把代码放到 `apps/` 和 `packages/`
-- 内存会话日志 `packages/core/session`
+- 会话日志 `packages/core/session`：支持纯内存和本地 JSONL 文件
 - Agent 接口 `packages/core/agent`
 - 默认循环 `packages/core/agent-loop`：问模型，若要调工具就执行后再问
 - 工具注册表 `packages/core/tools`：只负责注册、列出 schema、按名字执行
@@ -51,19 +53,16 @@ pnpm exec tsx apps/cli/src/index.ts "你好"
 
 还没有：
 
-- 会话落盘
 - 流式输出
 
 ## 下一步
 
-1. 会话落盘
-
-对应 Issue：`#4`。`#1` 系统提示词、`#2` CLI 多轮对话和 `#3` 读文件工具已完成。
+下一项是 [#5 流式输出](https://github.com/GitHub-qixi/my-harness/issues/5)：CLI 边生成边显示文本，保留工具调用流程。
 
 ## 代码放哪
 
 - `apps/cli`：启动入口，负责读配置、组装工具包和提示词段落，并循环读取用户输入
-- `packages/core/session`：会话消息和内存日志
+- `packages/core/session`：会话消息、本地追加写入和历史恢复
 - `packages/core/agent`：Agent 对外接口
 - `packages/core/agent-loop`：默认循环
 - `packages/core/tools`：工具注册、列出 schema、按名字执行

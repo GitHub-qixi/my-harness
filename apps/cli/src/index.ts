@@ -4,8 +4,10 @@
  */
 
 import { stdin as input, stdout as output } from "node:process";
+import { resolve } from "node:path";
 import { createInterface, type Interface } from "node:readline/promises";
 import { createAgent } from "@my-harness/core-agent-loop";
+import { Session } from "@my-harness/core-session";
 import { createSystemPrompt } from "@my-harness/core-system-prompt";
 import { createToolRegistry } from "@my-harness/core-tools";
 import { registerFsTools } from "@my-harness/tool-fs";
@@ -40,7 +42,8 @@ systemPrompt.add({
 });
 
 // Agent 只创建一次，后面每一轮都复用同一个 Session，后一轮才能看到前一轮历史。
-const agent = createAgent(llm, tools, systemPrompt);
+const session = Session.open(resolve(".my-harness", "session.jsonl"));
+const agent = createAgent(llm, tools, systemPrompt, session);
 
 /** 把一句用户输入交给当前 Agent，并打印最终回复。 */
 async function ask(text: string): Promise<void> {
