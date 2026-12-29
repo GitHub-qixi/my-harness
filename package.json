@@ -13,6 +13,7 @@
     "node": ">=26.13.1"
   },
   "scripts": {
+    "demo": "tsx apps/cli/src/index.ts --demo",
     "dev": "tsx apps/cli/src/index.ts",
     "start": "tsx apps/cli/src/index.ts",
     "build": "tsc --noEmit",
