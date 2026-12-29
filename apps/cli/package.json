@@ -8,6 +8,7 @@
     "@my-harness/core-session": "workspace:*",
     "@my-harness/core-system-prompt": "workspace:*",
     "@my-harness/core-tools": "workspace:*",
+    "@my-harness/llm": "workspace:*",
     "@my-harness/llm-openai": "workspace:*",
     "@my-harness/tool-fs": "workspace:*",
     "@my-harness/tool-now": "workspace:*"

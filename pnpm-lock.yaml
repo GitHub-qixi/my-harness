@@ -32,6 +32,9 @@ importers:
       '@my-harness/core-tools':
         specifier: workspace:*
         version: link:../../packages/core/tools
+      '@my-harness/llm':
+        specifier: workspace:*
+        version: link:../../packages/llm/llm
       '@my-harness/llm-openai':
         specifier: workspace:*
         version: link:../../packages/llm/llm-openai

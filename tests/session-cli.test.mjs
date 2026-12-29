@@ -22,15 +22,21 @@ test("重启 CLI 后，模型收到完整的工具历史，旧消息不重复落
     return new Response(events.join("") + "data: [DONE]\\n\\n");
   };`;
   const cli = fileURLToPath(new URL("../apps/cli/src/index.ts", import.meta.url));
-  const run = (input) => spawnSync(process.execPath, [
+  const run = (input, commands = "exit\n") => spawnSync(process.execPath, [
     "--import", import.meta.resolve("tsx"), "--import", `data:text/javascript,${encodeURIComponent(mock)}`, cli, input,
-  ], { cwd, env: { ...process.env, OPENAI_MODEL: "mock", OPENAI_API_KEY: "mock" }, input: "exit\n", encoding: "utf8" });
+  ], { cwd, env: { ...process.env, OPENAI_MODEL: "mock", OPENAI_API_KEY: "mock" }, input: commands, encoding: "utf8" });
   const first = run("几点");
   assert.equal(first.status, 0, first.stderr);
   assert.equal(first.stdout.split(/\r?\n/)[0], "已查时间");
   const file = join(cwd, ".my-harness", "session.jsonl");
   const before = readFileSync(file, "utf8");
   assert.equal(before.trimEnd().split("\n").length, 4);
+  // 查看本地状态只读取计数，不发请求，也不增加对话历史。
+  const status = run("", "/status\nexit\n");
+  assert.equal(status.status, 0, status.stderr);
+  assert.match(status.stdout, /4 条消息 · 1 条工具结果/);
+  assert.equal(readFileSync(file, "utf8"), before);
+
   const second = run("继续");
   assert.equal(second.status, 0, second.stderr);
   const history = JSON.parse(second.stdout.split("\n")[0]);
