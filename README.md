@@ -55,7 +55,7 @@ pnpm exec tsx apps/cli/src/index.ts "你好"
 
 ## 下一步
 
-[#5 流式输出](https://github.com/GitHub-qixi/my-harness/issues/5) 已实现。可运行 `node --import tsx --test tests/*.test.mjs` 验证流式输出、工具调用和会话恢复，无需 API Key。
+[#5 流式输出](https://github.com/GitHub-qixi/my-harness/issues/5) 已实现。
 
 ## 代码放哪
 
